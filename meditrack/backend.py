@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import os
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from uuid import UUID
 
 from meditrack.alarmmanagement.application.alarm_service import AlarmService
@@ -26,6 +26,7 @@ from meditrack.vitaldatenueberwachung.infrastructure.in_memory_repositories impo
     InMemoryVitalmessungRepository, InMemoryGrenzwertregelRepository)
 from meditrack.vitaldatenueberwachung.domain.services import schweregrad_fuer as domain_schweregrad
 from meditrack.vitaldatenueberwachung.domain.model import Grenzwertregel, Vitalmessung, Vitaltyp
+from meditrack.demo_daten import demo_daten_laden  # noqa: F401
 
 # Vitaltyp: (Einheit, Grenzwertregel). Beispielwerte, medizinisch zu prüfen.
 VITALTYPEN: dict[str, tuple[str, Grenzwertregel]] = {
@@ -181,36 +182,3 @@ class MeditrackBackend:
 
     def verlauf(self, patient_id: UUID) -> list[Behandlung]:
         return self.behandlungen.verlauf_abrufen(patient_id)
-
-
-def demo_daten_laden(b: MeditrackBackend) -> Benutzerkonto:
-    """Legt Demo-Konten, -Patienten, Messreihen und Behandlungen an. Liefert das Mitarbeiter-Konto."""
-    pfleger = b.registrieren("pflege@meditrack.test", "demo-passwort", "MITARBEITER")
-    basis = {
-        "Puls": 74,
-        "Blutdruck systolisch": 125,
-        "Blutdruck diastolisch": 78,
-        "Sauerstoffsättigung": 97,
-        "Temperatur": 36.8
-    }
-    jetzt = datetime.now().replace(minute=0, second=0, microsecond=0)
-    for i, (vn, nn, geb) in enumerate([("Helga", "Brandt", date(1948, 3, 12)), ("Karl", "Neumann", date(1957, 9, 30)),
-                                       ("Sabine", "Roth", date(1971, 1, 22))]):
-        if i == 0:  # Demo-Patientenkonto, verknüpft mit der ersten Akte
-            p = b.patient_anlegen_mit_email(vn, nn, geb, "patient@meditrack.test")
-            b.patient_registrieren("patient@meditrack.test", "demo-passwort")
-        elif i == 1:  # E-Mail hinterlegt, noch nicht registriert: zum Ausprobieren der Registrierung
-            p = b.patient_anlegen_mit_email(vn, nn, geb, "karl@meditrack.test")
-        else:
-            p = b.patient_anlegen(vn, nn, geb)
-        for h in range(12, -1, -1):
-            for typ, mittel in basis.items():
-                wert = mittel + ((h * 7 + i * 3 + len(typ)) % 5 - 2) * (0.1 if typ == "Temperatur" else 1)
-                if h == 0 and i == 1 and typ == "Sauerstoffsättigung":
-                    wert = 86  # kritisch
-                if h == 0 and i == 2 and typ == "Puls":
-                    wert = 128  # leicht über Grenze
-                b.messung_erfassen(p.patient_id, typ, round(min(wert, 100) if typ == "Sauerstoffsättigung" else wert, 1),
-                                   jetzt - timedelta(hours=2 * h))
-        b.behandlung_dokumentieren(p.patient_id, pfleger.benutzer_id, "Aufnahmegespräch und Erstuntersuchung")
-    return pfleger
