@@ -1,3 +1,4 @@
+from ...events import EventBus, WarnmeldungErstellt, WarnmeldungBestaetigt
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -7,8 +8,9 @@ from ..domain.repositories import WarnmeldungRepository
 
 class AlarmService:
 
-    def __init__(self, repository: WarnmeldungRepository):
+    def __init__(self, repository: WarnmeldungRepository, event_bus=None):
         self.repository = repository
+        self.events = event_bus if event_bus is not None else EventBus()
 
     def warnmeldung_erzeugen(
         self,
@@ -29,6 +31,7 @@ class AlarmService:
         )
 
         self.repository.speichern(warnmeldung)
+        self.events.publizieren(WarnmeldungErstellt(warnmeldung.warnmeldung_id, patient_id))
 
         return warnmeldung
 
@@ -43,9 +46,13 @@ class AlarmService:
 
     def warnmeldung_bestaetigen(self, warnmeldung_id: UUID) -> Warnmeldung:
 
-        bestaetigt = self.warnmeldung_abrufen(warnmeldung_id).als_bestaetigt()
+        original = self.warnmeldung_abrufen(warnmeldung_id)
+        if original.bestaetigt:
+            return original
+        bestaetigt = original.als_bestaetigt()
 
         self.repository.speichern(bestaetigt)
+        self.events.publizieren(WarnmeldungBestaetigt(warnmeldung_id, bestaetigt.patient_id))
 
         return bestaetigt
 

@@ -3,17 +3,15 @@ from ..domain.repositories import BenutzerRepository
 
 
 class InMemoryBenutzerRepository(BenutzerRepository):
-
+    #Hier wird die Speicherung tatsächlich umgesetzt
+    #Die Daten werden nur im Arbeitsspeicher gehalten. Wenn das Programm beendet wird, sind sie weg.
+    # Wir sollen mit in_memory_repository arbeiten bis wir zu datenbanken kommen
     def __init__(self):
-        self.benutzer: dict[str, Benutzerkonto] = {}
-
-    @staticmethod
-    def _schluessel(email: str) -> str:
-        # E-Mail-Adressen werden ohne Beachtung der Groß-/Kleinschreibung verglichen
-        return email.lower()
+        #self.benutzer = {} erstellt ein Dictionary. Das ist eine Art Tabelle im Arbeitsspeicher.
+        self.benutzer = {}
 
     def speichern(self, konto: Benutzerkonto) -> None:
-        self.benutzer[self._schluessel(konto.email)] = konto
+        self.benutzer[konto.email.lower()] = konto
 
     def finde_nach_email(self, email: str) -> Benutzerkonto | None:
-        return self.benutzer.get(self._schluessel(email))
+        return self.benutzer.get(email.strip().lower())

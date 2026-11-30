@@ -1,18 +1,15 @@
+from __future__ import annotations
 from dataclasses import dataclass
-from datetime import datetime
 from math import isfinite
-from uuid import UUID
 
 
-def _ist_endliche_zahl(wert: object) -> bool:
-    """Prüft, ob wert eine endliche int/float-Zahl ist (bool zählt nicht als Zahl)."""
-    if isinstance(wert, bool) or not isinstance(wert, (int, float)):
-        return False
-
+def _ist_endliche_zahl(wert):
+    """Schließt bool, Fremdtypen und nicht darstellbare Zahlen aus."""
     try:
-        return isfinite(wert)
-    except OverflowError:  # Ganzzahlen, die größer als float sind
+        return not isinstance(wert, bool) and isinstance(wert, (int, float)) and isfinite(wert)
+    except OverflowError:
         return False
+
 
 
 @dataclass(frozen=True)
@@ -27,16 +24,21 @@ class Messwert:
         if not isinstance(self.einheit, str) or not self.einheit.strip():
             raise ValueError("Einheit darf nicht leer sein")
 
-
 @dataclass(frozen=True)
 class Grenzwertregel:
     minimum: float
     maximum: float
+    vitaltyp: Vitaltyp | None = None
+    einheit: str | None = None
 
     def __post_init__(self):
-        if not (_ist_endliche_zahl(self.minimum) and _ist_endliche_zahl(self.maximum)):
+        if not _ist_endliche_zahl(self.minimum) or not _ist_endliche_zahl(self.maximum):
             raise ValueError("Grenzwerte müssen endlich sein")
 
+        if self.vitaltyp is not None and not isinstance(self.vitaltyp, Vitaltyp):
+            raise ValueError("Ungültiger Vitaltyp")
+        if self.einheit is not None and (not isinstance(self.einheit, str) or not self.einheit.strip()):
+            raise ValueError("Ungültige Einheit")
         if self.minimum > self.maximum:
             raise ValueError(
                 "Minimum darf nicht größer als Maximum sein"
@@ -46,7 +48,9 @@ class Grenzwertregel:
         if not _ist_endliche_zahl(wert):
             raise ValueError("Ungültiger Vitalwert")
 
-        return not self.minimum <= wert <= self.maximum
+        return wert < self.minimum or wert > self.maximum
+from datetime import datetime
+from uuid import UUID
 
 
 @dataclass(frozen=True)
@@ -55,7 +59,7 @@ class Vitaltyp:
 
     def __post_init__(self):
         if not isinstance(self.bezeichnung, str):
-            raise ValueError("Vitaltyp muss ein Text sein")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
+            raise ValueError("Vitaltyp muss ein Text sein")
 
         if not self.bezeichnung.strip():
             raise ValueError("Vitaltyp darf nicht leer sein")
@@ -71,16 +75,19 @@ class Vitalmessung:
 
     def __post_init__(self):
         if not isinstance(self.messung_id, UUID):
-            raise ValueError("Ungültige Messungs-ID")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
+            raise ValueError("Ungültige Messungs-ID")
 
         if not isinstance(self.patient_id, UUID):
-            raise ValueError("Ungültige Patienten-ID")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
+            raise ValueError("Ungültige Patienten-ID")
 
         if not isinstance(self.zeitpunkt, datetime):
-            raise ValueError("Ungültiger Zeitpunkt")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
+            raise ValueError("Ungültiger Zeitpunkt")
+
+        if self.zeitpunkt > datetime.now(self.zeitpunkt.tzinfo):
+            raise ValueError("Zeitpunkt darf nicht in der Zukunft liegen")
 
         if not isinstance(self.messwert, Messwert):
-            raise ValueError("Ungültiger Messwert")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
+            raise ValueError("Ungültiger Messwert")
 
         if not isinstance(self.vitaltyp, Vitaltyp):
-            raise ValueError("Ungültiger Vitaltyp")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
+            raise ValueError("Ungültiger Vitaltyp")
