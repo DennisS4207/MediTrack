@@ -1,6 +1,6 @@
 """Tests für die Backend-Anbindung des Frontends (frontend/backend.py)."""
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date
 from pathlib import Path
 
 import pytest

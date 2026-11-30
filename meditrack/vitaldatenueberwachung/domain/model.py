@@ -1,6 +1,8 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
+from datetime import datetime
+from uuid import UUID
 
 
 def _ist_endliche_zahl(wert):
@@ -9,7 +11,6 @@ def _ist_endliche_zahl(wert):
         return not isinstance(wert, bool) and isinstance(wert, (int, float)) and isfinite(wert)
     except OverflowError:
         return False
-
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Messwert:
 
         if not isinstance(self.einheit, str) or not self.einheit.strip():
             raise ValueError("Einheit darf nicht leer sein")
+
 
 @dataclass(frozen=True)
 class Grenzwertregel:
@@ -49,8 +51,6 @@ class Grenzwertregel:
             raise ValueError("Ungültiger Vitalwert")
 
         return wert < self.minimum or wert > self.maximum
-from datetime import datetime
-from uuid import UUID
 
 
 @dataclass(frozen=True)

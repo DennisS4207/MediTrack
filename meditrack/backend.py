@@ -4,10 +4,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
-import secrets
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from meditrack.alarmmanagement.application.alarm_service import AlarmService
 from meditrack.alarmmanagement.domain.model import Schweregrad, Warnmeldung
@@ -26,7 +25,7 @@ from meditrack.vitaldatenueberwachung.application.vitaldaten_service import Vita
 from meditrack.vitaldatenueberwachung.infrastructure.in_memory_repositories import (
     InMemoryVitalmessungRepository, InMemoryGrenzwertregelRepository)
 from meditrack.vitaldatenueberwachung.domain.services import schweregrad_fuer as domain_schweregrad
-from meditrack.vitaldatenueberwachung.domain.model import Grenzwertregel, Messwert, Vitalmessung, Vitaltyp
+from meditrack.vitaldatenueberwachung.domain.model import Grenzwertregel, Vitalmessung, Vitaltyp
 
 # Vitaltyp: (Einheit, Grenzwertregel). Beispielwerte, medizinisch zu prüfen.
 VITALTYPEN: dict[str, tuple[str, Grenzwertregel]] = {
@@ -83,7 +82,7 @@ class MeditrackBackend:
         for typ, (einheit, regel) in VITALTYPEN.items():
             self.regel_repo.speichern(Grenzwertregel(regel.minimum, regel.maximum, Vitaltyp(typ), einheit))
         self.vitaldaten = VitaldatenService(self.vital_repo, self.regel_repo, self.event_bus,
-                                           self.patienten.patient_abrufen)
+                                            self.patienten.patient_abrufen)
         self._warnung_pro_messung = {}
         self.event_bus.abonnieren(KritischerVitalwertErkannt, self._kritischen_wert_verarbeiten)
 
@@ -187,7 +186,13 @@ class MeditrackBackend:
 def demo_daten_laden(b: MeditrackBackend) -> Benutzerkonto:
     """Legt Demo-Konten, -Patienten, Messreihen und Behandlungen an. Liefert das Mitarbeiter-Konto."""
     pfleger = b.registrieren("pflege@meditrack.test", "demo-passwort", "MITARBEITER")
-    basis = {"Puls": 74, "Blutdruck systolisch": 125, "Blutdruck diastolisch": 78, "Sauerstoffsättigung": 97, "Temperatur": 36.8}
+    basis = {
+        "Puls": 74,
+        "Blutdruck systolisch": 125,
+        "Blutdruck diastolisch": 78,
+        "Sauerstoffsättigung": 97,
+        "Temperatur": 36.8
+    }
     jetzt = datetime.now().replace(minute=0, second=0, microsecond=0)
     for i, (vn, nn, geb) in enumerate([("Helga", "Brandt", date(1948, 3, 12)), ("Karl", "Neumann", date(1957, 9, 30)),
                                        ("Sabine", "Roth", date(1971, 1, 22))]):

@@ -4,10 +4,11 @@ from uuid import uuid4
 from ..domain.model import Benutzerkonto
 from ..domain.repositories import BenutzerRepository
 
-#Übernimmt tatsächlichen Registrierungsablauf
+# Übernimmt tatsächlichen Registrierungsablauf
 # 1 Fragt Repository ob email schon registriert wurde
 # Falls die E-Mail noch frei ist, erzeugt er eine neue UUID und ein Benutzerkonto.
 # Er übergibt das neue Konto an das Repository.
+
 
 class RegistrierungsService:
     """Verwaltet die Registrierung neuer Benutzerkonten."""
@@ -40,4 +41,4 @@ class RegistrierungsService:
         self.repository.speichern(konto)
         self.events.publizieren(BenutzerRegistriert(konto.benutzer_id, konto.rolle.value))
 
-        return konto # Er übergibt das neue Konto an das Repository.
+        return konto  # Er übergibt das neue Konto an das Repository.

@@ -29,8 +29,8 @@ def test_komplette_eventkette():
     backend.behandlung_dokumentieren(patient.patient_id, konto.benutzer_id, 'Demo')
     # Der Alarm-Handler läuft synchron; sein Folgeevent kann vor dem äußeren Beobachter eintreffen.
     assert [type(e) for e in events] == [BenutzerRegistriert, DatenAktualisiert,
-        VitaldatenErfasst, WarnmeldungErstellt, KritischerVitalwertErkannt,
-        WarnmeldungBestaetigt, BehandlungDokumentiert]
+                                         VitaldatenErfasst, WarnmeldungErstellt, KritischerVitalwertErkannt,
+                                         WarnmeldungBestaetigt, BehandlungDokumentiert]
     assert backend.patienten.patient_abrufen(patient.patient_id).vorname == 'Anne'
     assert backend.offene_warnmeldungen(patient.patient_id) == []
 

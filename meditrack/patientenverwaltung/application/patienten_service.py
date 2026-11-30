@@ -7,10 +7,12 @@ from ..domain.repositories import PatientenRepository
 
 # Der Service bietet zwei Funktionen.
 
-#patient_anlegen() erstellt einen Patienten mit einer neuen UUID,
-#überprüft seine Stammdaten über die Klasse Patient und speichert ihn im Repository.
+# patient_anlegen() erstellt einen Patienten mit einer neuen UUID,
+# überprüft seine Stammdaten über die Klasse Patient und speichert ihn im Repository.
 
-#patient_abrufen() sucht einen Patienten anhand seiner UUID.
+# patient_abrufen() sucht einen Patienten anhand seiner UUID.
+
+
 class PatientenService:
 
     def __init__(self, repository: PatientenRepository, event_bus=None):
