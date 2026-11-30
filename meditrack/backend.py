@@ -1,9 +1,7 @@
 """Frameworkfreie Fassade und zentrale Verdrahtung der Bounded Contexts."""
 from __future__ import annotations
 
-import hashlib
-import hmac
-import os
+
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID
@@ -27,6 +25,10 @@ from meditrack.vitaldatenueberwachung.infrastructure.in_memory_repositories impo
 from meditrack.vitaldatenueberwachung.domain.services import schweregrad_fuer as domain_schweregrad
 from meditrack.vitaldatenueberwachung.domain.model import Grenzwertregel, Vitalmessung, Vitaltyp
 from meditrack.demo_daten import demo_daten_laden  # noqa: F401
+from meditrack.benutzerverwaltung.infrastructure.passwort_service import (
+    passwort_hash,
+    passwort_pruefen,
+)
 
 # Vitaltyp: (Einheit, Grenzwertregel). Beispielwerte, medizinisch zu prüfen.
 VITALTYPEN: dict[str, tuple[str, Grenzwertregel]] = {
@@ -40,20 +42,6 @@ VITALTYPEN: dict[str, tuple[str, Grenzwertregel]] = {
 
 def schweregrad_fuer(regel, wert):
     return Schweregrad(domain_schweregrad(regel, wert))
-
-
-def passwort_hash(passwort: str, salt: bytes | None = None) -> str:
-    salt = salt or os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha256", passwort.encode(), salt, 200_000)
-    return f"{salt.hex()}${digest.hex()}"
-
-
-def passwort_pruefen(passwort: str, gespeichert: str) -> bool:
-    try:
-        salt_hex, _ = gespeichert.split("$", 1)
-    except ValueError:
-        return False
-    return hmac.compare_digest(passwort_hash(passwort, bytes.fromhex(salt_hex)), gespeichert)
 
 
 @dataclass
