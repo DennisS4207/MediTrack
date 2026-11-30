@@ -6,7 +6,7 @@ Start im Projektstamm (dort, wo der Ordner `meditrack/` liegt):
 import os
 import smtplib
 import sys
-from datetime import date, datetime
+from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -168,9 +168,17 @@ def vital_chart(messungen, typ):
     fig.add_hrect(y0=regel.minimum, y1=regel.maximum, fillcolor="#2E7D5B", opacity=0.14, line_width=0)
     for grenze in (regel.minimum, regel.maximum):
         fig.add_hline(y=grenze, line_dash="dot", line_color="#C8321E")
-    fig.add_trace(go.Scatter(x=x, y=y, mode="lines+markers", line=dict(color="#0E7C86", width=3, shape="spline", smoothing=0.6),
-                             marker=dict(size=9, line=dict(color="white", width=1.5),
-                                         color=["#D6452D" if regel.ist_kritisch(v) else "#0E7C86" for v in y])))
+    fig.add_trace(go.Scatter(
+        x=x,
+        y=y,
+        mode="lines+markers",
+        line=dict(
+            color="#0E7C86",
+            width=3,
+            shape="spline",
+            smoothing=0.6
+        ),                             marker=dict(size=9, line=dict(color="white", width=1.5),
+                                                   color=["#D6452D" if regel.ist_kritisch(v) else "#0E7C86" for v in y])))
     fig.update_layout(height=320, showlegend=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       margin=dict(l=10, r=10, t=10, b=10), yaxis_title=f"{typ} ({einheit})",
                       font=dict(family="Manrope, sans-serif", color="#0F2E35"))

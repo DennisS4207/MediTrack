@@ -41,14 +41,15 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
+        pip install -r frontend/requirements.txt
 
     - name: Lint mit flake8 (Syntaxfehler und undefinierte Namen brechen den Build)
       run: |
-        flake8 meditrack test main.py --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 meditrack test frontend --count --select=E9,F63,F7,F82 --show-source --statistics
 
     - name: Stil-Prüfung mit flake8 (muss ebenfalls sauber sein)
       run: |
-        flake8 meditrack test main.py --count --max-complexity=10 --max-line-length=127 --statistics
+        flake8 meditrack test frontend --count --max-complexity=10 --max-line-length=127 --statistics
 
     - name: Architektur-Regeln prüfen (Bounded Contexts / DDD-Schichten)
       run: |
