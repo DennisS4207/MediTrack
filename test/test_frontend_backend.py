@@ -55,6 +55,13 @@ def test_messung_fuer_unbekannten_patienten_wird_abgelehnt():
         MeditrackBackend().messung_erfassen(uuid4(), "Puls", 70)
 
 
+def test_unbekannter_vitaltyp_wird_abgelehnt_und_nichts_gespeichert():
+    b, p = _backend_mit_patient()
+    with pytest.raises(ValueError, match="Vitaltyp"):
+        b.messung_erfassen(p.patient_id, "Blutzucker", 90)
+    assert b.messungen(p.patient_id) == []
+
+
 def test_ungueltiger_messwert_wird_abgelehnt():
     b, p = _backend_mit_patient()
     with pytest.raises(ValueError):
