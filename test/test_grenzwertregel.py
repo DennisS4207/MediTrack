@@ -1,6 +1,6 @@
 import pytest
 
-from meditrack.vitaldatenueberwachung.domain.model import Grenzwertregel
+from meditrack.vitaldatenueberwachung.domain.model import Grenzwertregel, Vitaltyp
 
 # Happy-Path-Tests
 
@@ -88,3 +88,24 @@ def test_grenzwertregel_ist_unveraenderlich():
 
     with pytest.raises(AttributeError):
         regel.maximum = 200
+
+
+# Grenzwertregel mit Vitaltyp und Einheit (Übung 5)
+
+def test_regel_mit_vitaltyp_und_einheit():
+    regel = Grenzwertregel(50, 120, Vitaltyp("Puls"), "bpm")
+
+    assert regel.vitaltyp == Vitaltyp("Puls")
+    assert regel.einheit == "bpm"
+
+
+@pytest.mark.parametrize("vitaltyp", ["Puls", 42, object()])
+def test_vitaltyp_muss_ein_vitaltyp_objekt_sein(vitaltyp):
+    with pytest.raises(ValueError, match="Vitaltyp"):
+        Grenzwertregel(50, 120, vitaltyp)
+
+
+@pytest.mark.parametrize("einheit", ["", "   ", 5])
+def test_ungueltige_einheit_wird_abgelehnt(einheit):
+    with pytest.raises(ValueError, match="Einheit"):
+        Grenzwertregel(50, 120, Vitaltyp("Puls"), einheit)

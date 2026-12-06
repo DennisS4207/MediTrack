@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -146,3 +146,22 @@ def test_vitalmessung_ohne_messung_id():
             messwert=Messwert(80, "bpm"),
             vitaltyp=Vitaltyp("Puls")
         )
+
+
+# Zeitpunkt in der Zukunft (Übung 5)
+
+@pytest.mark.parametrize("zeitpunkt", [
+    datetime.now() + timedelta(minutes=5),
+    datetime.now(timezone.utc) + timedelta(minutes=5),
+])
+def test_messung_in_der_zukunft_wird_abgelehnt(zeitpunkt):
+    with pytest.raises(ValueError, match="Zukunft"):
+        Vitalmessung(uuid4(), uuid4(), zeitpunkt, Messwert(80, "bpm"), Vitaltyp("Puls"))
+
+
+def test_messung_mit_zeitzone_in_der_vergangenheit_ist_erlaubt():
+    zeitpunkt = datetime.now(timezone.utc) - timedelta(minutes=5)
+
+    messung = Vitalmessung(uuid4(), uuid4(), zeitpunkt, Messwert(80, "bpm"), Vitaltyp("Puls"))
+
+    assert messung.zeitpunkt == zeitpunkt
