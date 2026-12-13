@@ -36,9 +36,10 @@ jobs:
           pip install -r frontend/requirements.txt
 
       # Tests ausführen und Coverage-Bericht (coverage.xml, inkl. Zweigabdeckung) für SonarQube erzeugen.
-      # Der Scanner läuft im selben Arbeitsverzeichnis, daher kann SonarQube die Pfade im Bericht auflösen.
+      # --cov=. misst vom Projektordner aus, damit im Bericht volle Pfade stehen (z. B. meditrack/backend.py).
+      # Mit --cov=meditrack --cov=frontend war "backend.py" mehrdeutig, weil es in beiden Ordnern existiert.
       - name: Build and test
-        run: pytest --cov=meditrack --cov=frontend --cov-branch --cov-report=xml
+        run: pytest --cov=. --cov-branch --cov-report=xml
 
       - name: Cache SonarQube packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
