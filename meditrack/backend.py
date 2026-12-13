@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID
 
+from meditrack.aop import LoggingAspekt, PerformanceAspekt, weben
 from meditrack.alarmmanagement.application.alarm_service import AlarmService
 from meditrack.alarmmanagement.domain.model import Schweregrad, Warnmeldung
 from meditrack.alarmmanagement.infrastructure.in_memory_repositories import InMemoryWarnmeldungRepository
@@ -63,15 +64,18 @@ class MeditrackBackend:
     event_bus: EventBus = field(default_factory=EventBus)
 
     def __post_init__(self):
-        self.patienten = PatientenService(self.patienten_repo, self.event_bus)
-        self.alarme = AlarmService(self.warn_repo, self.event_bus)
-        self.behandlungen = BehandlungsService(self.behandlungs_repo, self.event_bus)
-        self.registrierung = RegistrierungsService(self.benutzer_repo, self.event_bus)
+        # AOP (Übung 6): Logging und Performance-Monitoring werden zentral in alle Application Services
+        # eingewoben. Die Services selbst enthalten dafür keinen Code (siehe meditrack/aop.py).
+        aspekte = (LoggingAspekt(), PerformanceAspekt())
+        self.patienten = weben(PatientenService(self.patienten_repo, self.event_bus), *aspekte)
+        self.alarme = weben(AlarmService(self.warn_repo, self.event_bus), *aspekte)
+        self.behandlungen = weben(BehandlungsService(self.behandlungs_repo, self.event_bus), *aspekte)
+        self.registrierung = weben(RegistrierungsService(self.benutzer_repo, self.event_bus), *aspekte)
         self.regel_repo = InMemoryGrenzwertregelRepository()
         for typ, (einheit, regel) in VITALTYPEN.items():
             self.regel_repo.speichern(Grenzwertregel(regel.minimum, regel.maximum, Vitaltyp(typ), einheit))
-        self.vitaldaten = VitaldatenService(self.vital_repo, self.regel_repo, self.event_bus,
-                                            self.patienten.patient_abrufen)
+        self.vitaldaten = weben(VitaldatenService(self.vital_repo, self.regel_repo, self.event_bus,
+                                                  self.patienten.patient_abrufen), *aspekte)
         self._warnung_pro_messung = {}
         self.event_bus.abonnieren(KritischerVitalwertErkannt, self._kritischen_wert_verarbeiten)
 

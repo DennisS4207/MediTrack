@@ -64,9 +64,14 @@ def test_einheit_muss_text_sein(einheit):
 
 
 def test_gleiche_messwerte_sind_gleich():
-    assert Messwert(80, "bpm") == Messwert(80, "bpm")
-    assert Messwert(80, "bpm") != Messwert(81, "bpm")
-    assert Messwert(80, "bpm") != Messwert(80, "mmHg")
+    # Zwei getrennt erzeugte Value Objects mit gleichem Inhalt sind gleich, aber nicht dasselbe Objekt.
+    erster = Messwert(80, "bpm")
+    zweiter = Messwert(80, "bpm")
+
+    assert erster == zweiter
+    assert erster is not zweiter
+    assert erster != Messwert(81, "bpm")
+    assert erster != Messwert(80, "mmHg")
 
 
 # Unveränderlichkeit des Value Objects
