@@ -3,6 +3,7 @@
 Start im Projektstamm (dort, wo der Ordner `meditrack/` liegt):
     streamlit run frontend/app.py
 """
+import logging
 import os
 import smtplib
 import sys
@@ -19,6 +20,10 @@ import plotly.graph_objects as go  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from backend import VITALTYPEN, MeditrackBackend, demo_daten_laden  # noqa: E402
+
+# Ausgabe der AOP-Aspekte (Logging, Performance) in der Konsole; Stufe über MEDITRACK_LOGLEVEL änderbar.
+logging.basicConfig(level=os.getenv("MEDITRACK_LOGLEVEL", "INFO"),
+                    format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 SCHWERE = {"KRITISCH": "🔴 Kritisch", "HOCH": "🔴 Hoch", "MITTEL": "🟠 Mittel", "NIEDRIG": "🟡 Niedrig"}
 RANG = {"KRITISCH": 0, "HOCH": 1, "MITTEL": 2, "NIEDRIG": 3}
