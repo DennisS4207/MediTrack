@@ -13,13 +13,14 @@ from meditrack.alarmmanagement.infrastructure.in_memory_repositories import InMe
 from meditrack.behandlungsdokumentation.application.behandlungs_service import BehandlungsService
 from meditrack.behandlungsdokumentation.domain.model import Behandlung
 from meditrack.behandlungsdokumentation.infrastructure.in_memory_repositories import InMemoryBehandlungsRepository
+from meditrack.behandlungsdokumentation.domain.repositories import BehandlungsRepository
 from meditrack.benutzerverwaltung.application.registrierungs_service import RegistrierungsService
 from meditrack.benutzerverwaltung.domain.model import Benutzerkonto
 from meditrack.benutzerverwaltung.infrastructure.in_memory_repositories import InMemoryBenutzerRepository
 from meditrack.patientenverwaltung.application.patienten_service import PatientenService
 from meditrack.patientenverwaltung.domain.model import Patient
 from meditrack.patientenverwaltung.infrastructure.in_memory_repositories import InMemoryPatientenRepository
-from meditrack.events import EventBus, KritischerVitalwertErkannt
+from meditrack.events import EventBus, KritischerVitalwertErkannt, BehandlungDokumentiert
 from meditrack.vitaldatenueberwachung.application.vitaldaten_service import VitaldatenService
 from meditrack.vitaldatenueberwachung.infrastructure.in_memory_repositories import (
     InMemoryVitalmessungRepository, InMemoryGrenzwertregelRepository)
@@ -33,11 +34,11 @@ from meditrack.benutzerverwaltung.infrastructure.passwort_service import (
 
 # Vitaltyp: (Einheit, Grenzwertregel). Beispielwerte, medizinisch zu prüfen.
 VITALTYPEN: dict[str, tuple[str, Grenzwertregel]] = {
-    "Puls": ("bpm", Grenzwertregel(50, 120)),
-    "Blutdruck systolisch": ("mmHg", Grenzwertregel(95, 160)),
-    "Blutdruck diastolisch": ("mmHg", Grenzwertregel(55, 100)),
-    "Sauerstoffsättigung": ("%", Grenzwertregel(92, 100)),
-    "Temperatur": ("°C", Grenzwertregel(35.5, 38.0)),
+    "Puls": ("bpm", Grenzwertregel(50, 120,plausibel_min=20, plausibel_max=300)),
+    "Blutdruck systolisch": ("mmHg", Grenzwertregel(95, 160, plausibel_min=40, plausibel_max=300)),
+    "Blutdruck diastolisch": ("mmHg", Grenzwertregel(55, 100, plausibel_min=20, plausibel_max=200)),
+    "Sauerstoffsättigung": ("%", Grenzwertregel(92, 100, plausibel_min=0, plausibel_max=100)),
+    "Temperatur": ("°C", Grenzwertregel(35.5, 38.0, plausibel_min=25.0, plausibel_max=45.0)),
 }
 
 
@@ -73,11 +74,12 @@ class MeditrackBackend:
         self.registrierung = weben(RegistrierungsService(self.benutzer_repo, self.event_bus), *aspekte)
         self.regel_repo = InMemoryGrenzwertregelRepository()
         for typ, (einheit, regel) in VITALTYPEN.items():
-            self.regel_repo.speichern(Grenzwertregel(regel.minimum, regel.maximum, Vitaltyp(typ), einheit))
+            self.regel_repo.speichern(Grenzwertregel(regel.minimum, regel.maximum, Vitaltyp(typ), einheit, regel.plausibel_min, regel.plausibel_max))
         self.vitaldaten = weben(VitaldatenService(self.vital_repo, self.regel_repo, self.event_bus,
                                                   self.patienten.patient_abrufen), *aspekte)
         self._warnung_pro_messung = {}
         self.event_bus.abonnieren(KritischerVitalwertErkannt, self._kritischen_wert_verarbeiten)
+        self.event_bus.abonnieren(BehandlungDokumentiert, self._behandlung_verarbeiten)
 
     def _kritischen_wert_verarbeiten(self, event):
         # Adapter zwischen den Kontexten: übersetzt das Event in einen Alarm-Auftrag.
@@ -87,6 +89,10 @@ class MeditrackBackend:
                                                    event.grenze, event.schweregrad, event.zeitpunkt)
         self._warnung_pro_messung[event.messung_id] = warnung.warnmeldung_id
         self.warn_vitaltyp[warnung.warnmeldung_id] = event.vitaltyp
+
+    def _behandlung_verarbeiten(self, event: BehandlungDokumentiert) -> None:
+        if event.warnmeldung_id is not None:
+            self.alarme.warnmeldung_bestaetigen(event.warnmeldung_id, bestaetigt_von=event.mitarbeiter_id)
 
     # --- Benutzer -----------------------------------------------------------
     def registrieren(self, email: str, passwort: str, rolle: str) -> Benutzerkonto:
@@ -164,13 +170,18 @@ class MeditrackBackend:
     def alle_warnmeldungen(self) -> list[Warnmeldung]:
         return sorted(self.warn_repo.warnmeldungen.values(), key=lambda w: w.zeitpunkt, reverse=True)
 
-    def warnung_bestaetigen(self, warnmeldung_id: UUID) -> Warnmeldung:
-        return self.alarme.warnmeldung_bestaetigen(warnmeldung_id)
+    def warnung_bestaetigen(self, warnmeldung_id: UUID, mitarbeiter_id: UUID | None = None, dokumentieren: bool = False) -> Warnmeldung:
+        warnung = self.alarme.warnmeldung_bestaetigen(warnmeldung_id, bestaetigt_von=mitarbeiter_id)
+        if dokumentieren and mitarbeiter_id is not None:
+            self.behandlung_dokumentieren(
+                warnung.patient_id, mitarbeiter_id, "Warnmeldung gesichtet und bestätigt", warnmeldung_id=warnmeldung_id
+            )
+        return warnung
 
     # --- Behandlungen -------------------------------------------------------
-    def behandlung_dokumentieren(self, patient_id: UUID, mitarbeiter_id: UUID, massnahme: str, notiz: str = "") -> Behandlung:
+    def behandlung_dokumentieren(self, patient_id: UUID, mitarbeiter_id: UUID, massnahme: str, notiz: str = "", warnmeldung_id: UUID | None = None) -> Behandlung:
         self.patienten.patient_abrufen(patient_id)
-        return self.behandlungen.behandlung_dokumentieren(patient_id, mitarbeiter_id, massnahme, notiz=notiz)
+        return self.behandlungen.behandlung_dokumentieren(patient_id, mitarbeiter_id, massnahme, notiz=notiz, warnmeldung_id=warnmeldung_id)
 
     def verlauf(self, patient_id: UUID) -> list[Behandlung]:
         return self.behandlungen.verlauf_abrufen(patient_id)

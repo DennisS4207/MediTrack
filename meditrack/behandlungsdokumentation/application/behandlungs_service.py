@@ -28,7 +28,8 @@ class BehandlungsService:
         mitarbeiter_id: UUID,          # ID des behandelnden Mitarbeiters
         massnahme: str,                # Durchgeführte Behandlung/Maßnahme
         zeitpunkt: datetime | None = None,  # Optionaler Zeitpunkt
-        notiz: str = ""                # Optionale zusätzliche Notiz
+        notiz: str = "",                # Optionale zusätzliche Notiz
+        warnmeldung_id: UUID | None = None, # eindeutige Warnmeldung-ID
     ) -> Behandlung:
 
         # Erstellt ein neues Behandlungsobjekt
@@ -38,12 +39,13 @@ class BehandlungsService:
             mitarbeiter_id=mitarbeiter_id,  # Ordnet den Mitarbeiter zu
             massnahme=massnahme,       # Speichert die durchgeführte Maßnahme
             zeitpunkt=zeitpunkt or datetime.now(),  # Aktuelle Zeit als Standard
-            notiz=notiz               # Speichert die zusätzliche Notiz
+            notiz=notiz,               # Speichert die zusätzliche Notiz
+            warnmeldung_id = warnmeldung_id, # Ordnet die Warnmeldung einem Patienten zu
         )
 
         # Speichert die Behandlung über das Repository
         self.repository.speichern(behandlung)
-        self.events.publizieren(BehandlungDokumentiert(behandlung.behandlung_id, patient_id))
+        self.events.publizieren(BehandlungDokumentiert(behandlung.behandlung_id, patient_id, mitarbeiter_id, warnmeldung_id))
 
         # Gibt das erstellte Behandlungsobjekt zurück
         return behandlung

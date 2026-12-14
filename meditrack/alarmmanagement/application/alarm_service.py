@@ -1,4 +1,4 @@
-from ...events import EventBus, WarnmeldungErstellt, WarnmeldungBestaetigt
+from ...events import EventBus, WarnmeldungErstellt, WarnmeldungBestaetigt, WarnmeldungEskaliert
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -18,7 +18,8 @@ class AlarmService:
         aktueller_wert: float,
         schwellwert: float,
         schweregrad: Schweregrad | str,
-        zeitpunkt: datetime | None = None
+        zeitpunkt: datetime | None = None,
+        vitaltyp: str | None = None,
     ) -> Warnmeldung:
 
         warnmeldung = Warnmeldung(
@@ -27,13 +28,46 @@ class AlarmService:
             aktueller_wert=aktueller_wert,
             schwellwert=schwellwert,
             schweregrad=schweregrad,
-            zeitpunkt=zeitpunkt or datetime.now()
+            zeitpunkt=zeitpunkt or datetime.now(),
+            vitaltyp=vitaltyp,
         )
 
         self.repository.speichern(warnmeldung)
-        self.events.publizieren(WarnmeldungErstellt(warnmeldung.warnmeldung_id, patient_id))
+        self.events.publizieren(WarnmeldungErstellt(warnmeldung.warnmeldung_id, patient_id, warnmeldung.schweregrad.value, vitaltyp or ""))
 
         return warnmeldung
+
+    def kritischen_vitalwert_verarbeiten(
+            self,
+            patient_id: UUID,
+            aktueller_wert: float,
+            schwellwert: float,
+            schweregrad: Schweregrad | str,
+            zeitpunkt: datetime | None = None,
+            vitaltyp: str | None = None,
+    ) -> Warnmeldung:
+        """Erzeugt eine Warnmeldung oder aktualisiert/eskaliert eine bestehende offene desselben Vitaltyps."""
+        offene = self.repository.finde_offene_nach_patient(patient_id)
+        bestehende = next((w for w in reversed(offene) if vitaltyp and w.vitaltyp == vitaltyp), None)
+        effektiv_zeit = zeitpunkt or datetime.now()
+
+        if bestehende is None:
+            return self.warnmeldung_erzeugen(
+                patient_id, aktueller_wert, schwellwert, schweregrad, effektiv_zeit, vitaltyp
+            )
+
+        aktualisiert, eskaliert = bestehende.eskalieren_oder_aktualisieren(
+            aktueller_wert, schweregrad, effektiv_zeit
+        )
+        self.repository.speichern(aktualisiert)
+        if eskaliert:
+            self.events.publizieren(
+                WarnmeldungEskaliert(
+                    aktualisiert.warnmeldung_id, patient_id, aktualisiert.schweregrad.value, aktueller_wert
+                )
+            )
+        return aktualisiert
+
 
     def warnmeldung_abrufen(self, warnmeldung_id: UUID) -> Warnmeldung:
 
@@ -44,15 +78,15 @@ class AlarmService:
 
         return warnmeldung
 
-    def warnmeldung_bestaetigen(self, warnmeldung_id: UUID) -> Warnmeldung:
+    def warnmeldung_bestaetigen(self, warnmeldung_id: UUID, bestaetigt_von: UUID | None = None) -> Warnmeldung:
 
         original = self.warnmeldung_abrufen(warnmeldung_id)
         if original.bestaetigt:
             return original
-        bestaetigt = original.als_bestaetigt()
+        bestaetigt = original.als_bestaetigt(bestaetigt_von=bestaetigt_von)
 
         self.repository.speichern(bestaetigt)
-        self.events.publizieren(WarnmeldungBestaetigt(warnmeldung_id, bestaetigt.patient_id))
+        self.events.publizieren(WarnmeldungBestaetigt(warnmeldung_id, bestaetigt.patient_id, bestaetigt_von))
 
         return bestaetigt
 

@@ -36,19 +36,28 @@ class KritischerVitalwertErkannt:
 class WarnmeldungErstellt:
     warnmeldung_id: UUID
     patient_id: UUID
-
+    schweregrad: str = ""
+    vitaltyp: str = ""
 
 @dataclass(frozen=True)
 class WarnmeldungBestaetigt:
     warnmeldung_id: UUID
     patient_id: UUID
-
+    bestaetigt_von: UUID | None = None
 
 @dataclass(frozen=True)
 class BehandlungDokumentiert:
     behandlung_id: UUID
     patient_id: UUID
+    mitarbeiter_id: UUID | None = None
+    warnmeldung_id: UUID | None = None
 
+@dataclass(frozen=True)
+class WarnmeldungEskaliert:
+    warnmeldung_id: UUID
+    patient_id: UUID
+    neuer_schweregrad: str
+    aktueller_wert: float
 
 class EventBus:
     """Synchroner Dispatcher im Arbeitsspeicher; Handler laufen sofort."""

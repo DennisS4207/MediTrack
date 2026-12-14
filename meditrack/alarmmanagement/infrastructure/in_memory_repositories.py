@@ -21,3 +21,6 @@ class InMemoryWarnmeldungRepository(WarnmeldungRepository):
             if w.patient_id == patient_id and not w.bestaetigt
         )
         return sorted(offene, key=lambda w: w.zeitpunkt)
+
+    def alle_abrufen(self) -> list[Warnmeldung]:
+        return list(self.warnmeldungen.values())

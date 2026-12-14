@@ -14,3 +14,6 @@ class InMemoryPatientenRepository(PatientenRepository):
 
     def finde_nach_id(self, patient_id: UUID) -> Patient | None:
         return self.patienten.get(patient_id)
+
+    def alle_abrufen(self) -> list[Patient]:
+        return list(self.patienten.values())

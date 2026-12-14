@@ -4,6 +4,7 @@ from enum import Enum
 from math import isfinite
 from uuid import UUID
 
+_SCHWEREGRAD_RANG = {"NIEDRIG": 1, "MITTEL": 2, "HOCH": 3, "KRITISCH": 4}
 
 class Schweregrad(str, Enum):
     NIEDRIG = "NIEDRIG"
@@ -11,6 +12,8 @@ class Schweregrad(str, Enum):
     HOCH = "HOCH"
     KRITISCH = "KRITISCH"
 
+    def ist_schwerwiegender_als(self, anderer: "Schweregrad") -> bool:
+        return _SCHWEREGRAD_RANG[self.value] > _SCHWEREGRAD_RANG[anderer.value]
 
 def _ist_endliche_zahl(wert: object) -> bool:
     """Prüft, ob wert eine endliche int/float-Zahl ist (bool zählt nicht als Zahl)."""
@@ -32,6 +35,8 @@ class Warnmeldung:
     schweregrad: Schweregrad
     zeitpunkt: datetime
     bestaetigt: bool = False
+    vitaltyp: str | None = None
+    bestaetigt_von: UUID | None = None
 
     def __post_init__(self):
         if not isinstance(self.warnmeldung_id, UUID):
@@ -60,6 +65,28 @@ class Warnmeldung:
         if self.zeitpunkt > datetime.now(self.zeitpunkt.tzinfo):
             raise ValueError("Zeitpunkt darf nicht in der Zukunft liegen")
 
-    def als_bestaetigt(self) -> "Warnmeldung":
+        if self.vitaltyp is not None and (not isinstance(self.vitaltyp, str) or not self.vitaltyp.strip()):
+            raise ValueError("Ungültiger Vitaltyp")
+
+        if self.bestaetigt_von is not None and not isinstance(self.bestaetigt_von, UUID):
+            raise ValueError("Ungültige Mitarbeiter-ID")
+
+    def als_bestaetigt(self, bestaetigt_von: UUID | None = None) -> "Warnmeldung":
         """Liefert eine bestätigte Kopie; das Original bleibt unverändert."""
-        return replace(self, bestaetigt=True)
+        if self.bestaetigt:
+            return self
+        return replace(self, bestaetigt=True, bestaetigt_von=bestaetigt_von)
+
+    def eskalieren_oder_aktualisieren(
+            self,
+            neuer_wert: float,
+            neuer_schweregrad: Schweregrad | str,
+            zeitpunkt: datetime,
+    ) -> tuple["Warnmeldung", bool]:
+        """Aktualisiert eine offene Warnmeldung und meldet zurück, ob der Schweregrad gestiegen ist."""
+        if self.bestaetigt:
+            raise ValueError("Bestätigte Warnmeldung kann nicht aktualisiert werden")
+        ziel_grad = Schweregrad(neuer_schweregrad)
+        eskaliert = ziel_grad.ist_schwerwiegender_als(self.schweregrad)
+        effektiv = ziel_grad if eskaliert else self.schweregrad
+        return replace(self, aktueller_wert=neuer_wert, schweregrad=effektiv, zeitpunkt=zeitpunkt), eskaliert

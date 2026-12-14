@@ -11,6 +11,7 @@ class Behandlung:
     massnahme: str
     zeitpunkt: datetime
     notiz: str = ""
+    warnmeldung_id: UUID | None = None
 
     def __post_init__(self):
         if not isinstance(self.behandlung_id, UUID):
@@ -37,3 +38,6 @@ class Behandlung:
         # Mit Zeitzone des Zeitpunkts vergleichen, sonst TypeError bei naiv/aware-Mischung
         if self.zeitpunkt > datetime.now(self.zeitpunkt.tzinfo):
             raise ValueError("Zeitpunkt darf nicht in der Zukunft liegen")
+
+        if self.warnmeldung_id is not None and not isinstance(self.warnmeldung_id, UUID):
+            raise ValueError("Ungültige Warnmeldungs-ID")

@@ -10,6 +10,16 @@ class VitalwertPruefService:
             raise ValueError("Einheit stimmt nicht überein")
         return regel.ist_kritisch(messung.messwert.wert)
 
+    def bewerte_vitalwert(
+            self, messung: Vitalmessung, regel: Grenzwertregel
+    ) -> tuple[bool, float | None, str | None]:
+        """Liefert (ist_kritisch, verletzte_grenze, schweregrad) aus der Domäne."""
+        if not self.pruefe_vitalwert(messung, regel):
+            return False, None, None
+        wert = messung.messwert.wert
+        grenze = regel.minimum if wert < regel.minimum else regel.maximum
+        return True, grenze, schweregrad_fuer(regel, wert)
+
 
 def schweregrad_fuer(regel, wert):
     """Übernommene Demo-Heuristik, keine medizinisch validierte Einstufung."""

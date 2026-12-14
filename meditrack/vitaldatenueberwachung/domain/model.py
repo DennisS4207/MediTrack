@@ -32,23 +32,36 @@ class Grenzwertregel:
     maximum: float
     vitaltyp: Vitaltyp | None = None
     einheit: str | None = None
+    plausibel_min: float | None = None
+    plausibel_max: float | None = None
 
     def __post_init__(self):
         if not _ist_endliche_zahl(self.minimum) or not _ist_endliche_zahl(self.maximum):
             raise ValueError("Grenzwerte müssen endlich sein")
-
         if self.vitaltyp is not None and not isinstance(self.vitaltyp, Vitaltyp):
             raise ValueError("Ungültiger Vitaltyp")
         if self.einheit is not None and (not isinstance(self.einheit, str) or not self.einheit.strip()):
             raise ValueError("Ungültige Einheit")
         if self.minimum > self.maximum:
-            raise ValueError(
-                "Minimum darf nicht größer als Maximum sein"
-            )
+            raise ValueError("Minimum darf nicht größer als Maximum sein")
+        self._pruefe_plausibilitaetsgrenzen()
+
+    def _pruefe_plausibilitaetsgrenzen(self) -> None:
+        for grenze in (self.plausibel_min, self.plausibel_max):
+            if grenze is not None and not _ist_endliche_zahl(grenze):
+                raise ValueError("Plausibilitätsgrenzen müssen endlich sein")
+        if self.plausibel_min is not None and self.plausibel_min > self.minimum:
+            raise ValueError("Plausibilitätsminimum darf nicht über dem Minimum liegen")
+        if self.plausibel_max is not None and self.plausibel_max < self.maximum:
+            raise ValueError("Plausibilitätsmaximum darf nicht unter dem Maximum liegen")
 
     def ist_kritisch(self, wert: float) -> bool:
         if not _ist_endliche_zahl(wert):
             raise ValueError("Ungültiger Vitalwert")
+        if (self.plausibel_min is not None and wert < self.plausibel_min) or (
+                self.plausibel_max is not None and wert > self.plausibel_max
+        ):
+            raise ValueError("Unplausibler Messwert")
 
         return wert < self.minimum or wert > self.maximum
 

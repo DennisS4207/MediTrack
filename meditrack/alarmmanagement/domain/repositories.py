@@ -17,3 +17,7 @@ class WarnmeldungRepository(ABC):
     @abstractmethod
     def finde_offene_nach_patient(self, patient_id: UUID) -> list[Warnmeldung]:
         """Unbestätigte Warnmeldungen des Patienten, älteste zuerst."""
+
+    @abstractmethod
+    def alle_abrufen(self) -> list[Warnmeldung]:
+        pass

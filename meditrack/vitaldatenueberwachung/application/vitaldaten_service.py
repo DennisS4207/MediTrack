@@ -2,7 +2,7 @@
 from datetime import datetime
 from uuid import uuid4
 from ..domain.model import Messwert, Vitalmessung
-from ..domain.services import VitalwertPruefService, schweregrad_fuer
+from ..domain.services import VitalwertPruefService
 from ...events import VitaldatenErfasst, KritischerVitalwertErkannt
 
 
@@ -23,15 +23,16 @@ class VitaldatenService:
         regel = regeln[0]
         messung = Vitalmessung(uuid4(), patient_id, zeitpunkt or datetime.now(),
                                Messwert(wert, einheit), vitaltyp)
-        kritisch = self.pruefer.pruefe_vitalwert(messung, regel)
+        #kritisch = self.pruefer.pruefe_vitalwert(messung, regel)
+        kritisch, grenze, schweregrad = self.pruefer.bewerte_vitalwert(messung, regeln[0])
         # Erst nach erfolgreicher Validierung speichern und Events senden.
         self.repository.speichern(messung)
         self.events.publizieren(VitaldatenErfasst(messung.messung_id, patient_id))
         if kritisch:
-            grenze = regel.minimum if wert < regel.minimum else regel.maximum
+            #grenze = regel.minimum if wert < regel.minimum else regel.maximum
             self.events.publizieren(KritischerVitalwertErkannt(
                 messung.messung_id, patient_id, vitaltyp.bezeichnung, wert,
-                grenze, schweregrad_fuer(regel, wert), messung.zeitpunkt))
+                grenze, schweregrad, messung.zeitpunkt))
         return messung
 
     def verlauf_abrufen(self, patient_id):
