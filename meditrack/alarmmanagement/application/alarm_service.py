@@ -1,6 +1,9 @@
 from ...events import EventBus, WarnmeldungErstellt, WarnmeldungBestaetigt, WarnmeldungEskaliert
 from datetime import datetime
 from uuid import UUID, uuid4
+from collections.abc import Collection
+from typing import Optional
+from ..domain.services import offene_warnmeldungen_filtern
 
 from ..domain.model import Schweregrad, Warnmeldung
 from ..domain.repositories import WarnmeldungRepository
@@ -33,8 +36,14 @@ class AlarmService:
         )
 
         self.repository.speichern(warnmeldung)
-        self.events.publizieren(WarnmeldungErstellt(warnmeldung.warnmeldung_id, patient_id, warnmeldung.schweregrad.value, vitaltyp or ""))
-
+        self.events.publizieren(
+            WarnmeldungErstellt(
+                warnmeldung.warnmeldung_id,
+                patient_id,
+                warnmeldung.schweregrad.value,
+                vitaltyp or ""
+            )
+        )
         return warnmeldung
 
     def kritischen_vitalwert_verarbeiten(
@@ -68,7 +77,6 @@ class AlarmService:
             )
         return aktualisiert
 
-
     def warnmeldung_abrufen(self, warnmeldung_id: UUID) -> Warnmeldung:
 
         warnmeldung = self.repository.finde_nach_id(warnmeldung_id)
@@ -92,3 +100,16 @@ class AlarmService:
 
     def offene_warnmeldungen(self, patient_id: UUID) -> list[Warnmeldung]:
         return self.repository.finde_offene_nach_patient(patient_id)
+
+    def offene_warnmeldungen_filtern(
+        self,
+        patient_ids: Collection[UUID],
+        schweregrade: Optional[Collection[Schweregrad]] = None,
+    ) -> list[Warnmeldung]:
+        """Lädt den Bestand einmal und delegiert die Filterung."""
+
+        return offene_warnmeldungen_filtern(
+            self.repository.alle_abrufen(),
+            patient_ids,
+            schweregrade
+        )

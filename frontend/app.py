@@ -10,7 +10,8 @@ import sys
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
-
+from frontend.uebersicht import SCHWERE, alter, name, patientenzeilen  # noqa: E402
+from meditrack.alarmmanagement.domain.services import warnmeldungszahlen  # noqa: E402
 ORDNER = Path(__file__).resolve().parent
 WURZEL = ORDNER.parent
 sys.path[:0] = [str(WURZEL), str(ORDNER)]
@@ -25,8 +26,6 @@ from backend import VITALTYPEN, MeditrackBackend, demo_daten_laden  # noqa: E402
 logging.basicConfig(level=os.getenv("MEDITRACK_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-SCHWERE = {"KRITISCH": "🔴 Kritisch", "HOCH": "🔴 Hoch", "MITTEL": "🟠 Mittel", "NIEDRIG": "🟡 Niedrig"}
-RANG = {"KRITISCH": 0, "HOCH": 1, "MITTEL": 2, "NIEDRIG": 3}
 
 st.set_page_config(page_title="MediTrack", page_icon="🩺", layout="wide")
 st.markdown(f"<style>{(ORDNER / 'glass.css').read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
@@ -77,15 +76,6 @@ def zeige_flash():
         getattr(st, f[0])(f[1])
 
 
-def name(p) -> str:
-    return f"{p.vorname} {p.nachname}"
-
-
-def alter(geb: date) -> int:
-    heute = date.today()
-    return heute.year - geb.year - ((heute.month, heute.day) < (geb.month, geb.day))
-
-
 # ---------------------------------------------------------------- Anmeldung
 def seite_login(b: MeditrackBackend):
     _, mitte, _ = st.columns([1, 1.3, 1])
@@ -131,9 +121,9 @@ def seite_uebersicht(b: MeditrackBackend):
     offen = b.offene_warnmeldungen()
     c = st.columns(3)
     c[0].metric("Patienten", len(patienten))
-    c[1].metric("Offene Warnmeldungen", len(offen))
-    c[2].metric("Davon kritisch oder hoch", sum(w.schweregrad.value in ("KRITISCH", "HOCH") for w in offen))
-
+    gesamt, hoch_kritisch = warnmeldungszahlen(offen)
+    c[1].metric("Offene Warnmeldungen", gesamt)
+    c[2].metric("Davon kritisch oder hoch", hoch_kritisch)
     st.subheader("Offene Warnmeldungen")
     if not offen:
         st.success("Keine offenen Warnmeldungen.")
@@ -149,17 +139,25 @@ def seite_uebersicht(b: MeditrackBackend):
             st.rerun()
 
     st.subheader("Patienten")
-    zeilen = []
-    for p in patienten.values():
-        eigene = [w for w in offen if w.patient_id == p.patient_id]
-        schlimmste = min((w.schweregrad.value for w in eigene), key=RANG.get, default=None)
-        letzte = {m.vitaltyp.bezeichnung: m.messwert.wert for m in b.messungen(p.patient_id)}
-        zeilen.append({"Dringlichkeit": RANG.get(schlimmste, 9),
-                       "Status": SCHWERE.get(schlimmste, "🟢 Stabil"), "Name": name(p), "Alter": alter(p.geburtsdatum),
-                       **{t: letzte.get(t) for t in VITALTYPEN}})
+
+    zeilen = patientenzeilen(
+        patienten.values(),
+        offen,
+        b.messungen,
+        VITALTYPEN,
+        date.today()
+    )
+
     if zeilen:
-        df = pd.DataFrame(zeilen).sort_values("Dringlichkeit").drop(columns="Dringlichkeit")
-        st.dataframe(df, hide_index=True, use_container_width=True)
+        df = pd.DataFrame(zeilen).sort_values(
+            "Dringlichkeit"
+        ).drop(columns="Dringlichkeit")
+
+        st.dataframe(
+            df,
+            hide_index=True,
+            use_container_width=True
+        )
     else:
         st.info("Noch keine Patienten. Lege unter „Patient anlegen“ den ersten an.")
 
