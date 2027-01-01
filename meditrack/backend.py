@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID
-
+from collections.abc import Collection
+from typing import Optional
 from meditrack.aop import LoggingAspekt, PerformanceAspekt, weben
 from meditrack.alarmmanagement.application.alarm_service import AlarmService
 from meditrack.alarmmanagement.domain.model import Schweregrad, Warnmeldung
@@ -13,7 +14,6 @@ from meditrack.alarmmanagement.infrastructure.in_memory_repositories import InMe
 from meditrack.behandlungsdokumentation.application.behandlungs_service import BehandlungsService
 from meditrack.behandlungsdokumentation.domain.model import Behandlung
 from meditrack.behandlungsdokumentation.infrastructure.in_memory_repositories import InMemoryBehandlungsRepository
-from meditrack.behandlungsdokumentation.domain.repositories import BehandlungsRepository
 from meditrack.benutzerverwaltung.application.registrierungs_service import RegistrierungsService
 from meditrack.benutzerverwaltung.domain.model import Benutzerkonto
 from meditrack.benutzerverwaltung.infrastructure.in_memory_repositories import InMemoryBenutzerRepository
@@ -34,11 +34,26 @@ from meditrack.benutzerverwaltung.infrastructure.passwort_service import (
 
 # Vitaltyp: (Einheit, Grenzwertregel). Beispielwerte, medizinisch zu prüfen.
 VITALTYPEN: dict[str, tuple[str, Grenzwertregel]] = {
-    "Puls": ("bpm", Grenzwertregel(50, 120,plausibel_min=20, plausibel_max=300)),
-    "Blutdruck systolisch": ("mmHg", Grenzwertregel(95, 160, plausibel_min=40, plausibel_max=300)),
-    "Blutdruck diastolisch": ("mmHg", Grenzwertregel(55, 100, plausibel_min=20, plausibel_max=200)),
-    "Sauerstoffsättigung": ("%", Grenzwertregel(92, 100, plausibel_min=0, plausibel_max=100)),
-    "Temperatur": ("°C", Grenzwertregel(35.5, 38.0, plausibel_min=25.0, plausibel_max=45.0)),
+    "Puls": (
+        "bpm",
+        Grenzwertregel(50, 120, plausibel_min=20, plausibel_max=300)
+    ),
+    "Blutdruck systolisch": (
+        "mmHg",
+        Grenzwertregel(95, 160, plausibel_min=40, plausibel_max=300)
+    ),
+    "Blutdruck diastolisch": (
+        "mmHg",
+        Grenzwertregel(55, 100, plausibel_min=20, plausibel_max=200)
+    ),
+    "Sauerstoffsättigung": (
+        "%",
+        Grenzwertregel(92, 100, plausibel_min=0, plausibel_max=100)
+    ),
+    "Temperatur": (
+        "°C",
+        Grenzwertregel(35.5, 38.0, plausibel_min=25.0, plausibel_max=45.0)
+    ),
 }
 
 
@@ -74,7 +89,16 @@ class MeditrackBackend:
         self.registrierung = weben(RegistrierungsService(self.benutzer_repo, self.event_bus), *aspekte)
         self.regel_repo = InMemoryGrenzwertregelRepository()
         for typ, (einheit, regel) in VITALTYPEN.items():
-            self.regel_repo.speichern(Grenzwertregel(regel.minimum, regel.maximum, Vitaltyp(typ), einheit, regel.plausibel_min, regel.plausibel_max))
+            self.regel_repo.speichern(
+                Grenzwertregel(
+                    regel.minimum,
+                    regel.maximum,
+                    Vitaltyp(typ),
+                    einheit,
+                    regel.plausibel_min,
+                    regel.plausibel_max
+                )
+            )
         self.vitaldaten = weben(VitaldatenService(self.vital_repo, self.regel_repo, self.event_bus,
                                                   self.patienten.patient_abrufen), *aspekte)
         self._warnung_pro_messung = {}
@@ -161,27 +185,83 @@ class MeditrackBackend:
         return self.vitaldaten.verlauf_abrufen(patient_id)
 
     # --- Alarme -------------------------------------------------------------
-    def offene_warnmeldungen(self, patient_id: UUID | None = None) -> list[Warnmeldung]:
-        ids = [patient_id] if patient_id else [p.patient_id for p in self.alle_patienten()]
-        offene = [w for pid in ids for w in self.alarme.offene_warnmeldungen(pid)]
-        rang = {Schweregrad.KRITISCH: 0, Schweregrad.HOCH: 1, Schweregrad.MITTEL: 2, Schweregrad.NIEDRIG: 3}
-        return sorted(offene, key=lambda w: (rang[w.schweregrad], -w.zeitpunkt.timestamp()))
+    def offene_warnmeldungen(
+            self,
+            patient_id: Optional[UUID] = None,
+            schweregrade: Optional[Collection[Schweregrad]] = None,
+    ) -> list[Warnmeldung]:
+
+        ids = (
+            [patient_id] if patient_id
+            else [p.patient_id for p in self.alle_patienten()]
+        )
+
+        offene = self.alarme.offene_warnmeldungen_filtern(
+            ids,
+            schweregrade
+        )
+
+        rang = {
+            Schweregrad.KRITISCH: 0,
+            Schweregrad.HOCH: 1,
+            Schweregrad.MITTEL: 2,
+            Schweregrad.NIEDRIG: 3
+        }
+
+        patientenrang = {
+            pid: index for index, pid in enumerate(ids)
+        }
+
+        return sorted(
+            offene,
+            key=lambda w: (
+                rang[w.schweregrad],
+                -w.zeitpunkt.timestamp(),
+                patientenrang[w.patient_id]
+            )
+        )
 
     def alle_warnmeldungen(self) -> list[Warnmeldung]:
         return sorted(self.warn_repo.warnmeldungen.values(), key=lambda w: w.zeitpunkt, reverse=True)
 
-    def warnung_bestaetigen(self, warnmeldung_id: UUID, mitarbeiter_id: UUID | None = None, dokumentieren: bool = False) -> Warnmeldung:
-        warnung = self.alarme.warnmeldung_bestaetigen(warnmeldung_id, bestaetigt_von=mitarbeiter_id)
+    def warnung_bestaetigen(
+        self,
+        warnmeldung_id: UUID,
+        mitarbeiter_id: UUID | None = None,
+        dokumentieren: bool = False
+    ) -> Warnmeldung:
+        warnung = self.alarme.warnmeldung_bestaetigen(
+            warnmeldung_id,
+            bestaetigt_von=mitarbeiter_id
+        )
+
         if dokumentieren and mitarbeiter_id is not None:
             self.behandlung_dokumentieren(
-                warnung.patient_id, mitarbeiter_id, "Warnmeldung gesichtet und bestätigt", warnmeldung_id=warnmeldung_id
+                warnung.patient_id,
+                mitarbeiter_id,
+                "Warnmeldung gesichtet und bestätigt",
+                warnmeldung_id=warnmeldung_id
             )
+
         return warnung
 
-    # --- Behandlungen -------------------------------------------------------
-    def behandlung_dokumentieren(self, patient_id: UUID, mitarbeiter_id: UUID, massnahme: str, notiz: str = "", warnmeldung_id: UUID | None = None) -> Behandlung:
+    def behandlung_dokumentieren(
+        self,
+        patient_id: UUID,
+        mitarbeiter_id: UUID,
+        massnahme: str,
+        notiz: str = "",
+        warnmeldung_id: UUID | None = None
+    ) -> Behandlung:
         self.patienten.patient_abrufen(patient_id)
-        return self.behandlungen.behandlung_dokumentieren(patient_id, mitarbeiter_id, massnahme, notiz=notiz, warnmeldung_id=warnmeldung_id)
+
+        return self.behandlungen.behandlung_dokumentieren(
+            patient_id,
+            mitarbeiter_id,
+            massnahme,
+            notiz=notiz,
+            warnmeldung_id=warnmeldung_id
+        )
 
     def verlauf(self, patient_id: UUID) -> list[Behandlung]:
         return self.behandlungen.verlauf_abrufen(patient_id)

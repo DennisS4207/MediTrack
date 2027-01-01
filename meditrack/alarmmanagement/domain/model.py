@@ -6,6 +6,7 @@ from uuid import UUID
 
 _SCHWEREGRAD_RANG = {"NIEDRIG": 1, "MITTEL": 2, "HOCH": 3, "KRITISCH": 4}
 
+
 class Schweregrad(str, Enum):
     NIEDRIG = "NIEDRIG"
     MITTEL = "MITTEL"
@@ -14,6 +15,7 @@ class Schweregrad(str, Enum):
 
     def ist_schwerwiegender_als(self, anderer: "Schweregrad") -> bool:
         return _SCHWEREGRAD_RANG[self.value] > _SCHWEREGRAD_RANG[anderer.value]
+
 
 def _ist_endliche_zahl(wert: object) -> bool:
     """Prüft, ob wert eine endliche int/float-Zahl ist (bool zählt nicht als Zahl)."""
@@ -38,6 +40,13 @@ class Warnmeldung:
     vitaltyp: str | None = None
     bestaetigt_von: UUID | None = None
 
+    def _pruefe_zeitpunkt(self) -> None:
+        if not isinstance(self.zeitpunkt, datetime):
+            raise ValueError("Ungültiger Zeitpunkt")
+
+        if self.zeitpunkt > datetime.now(self.zeitpunkt.tzinfo):
+            raise ValueError("Zeitpunkt darf nicht in der Zukunft liegen")
+
     def __post_init__(self):
         if not isinstance(self.warnmeldung_id, UUID):
             raise ValueError("Ungültige Warnmeldungs-ID")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
@@ -58,12 +67,7 @@ class Warnmeldung:
         except ValueError:
             raise ValueError("Ungültiger Schweregrad") from None
 
-        if not isinstance(self.zeitpunkt, datetime):
-            raise ValueError("Ungültiger Zeitpunkt")  # noqa: TRY004 (Domänenvalidierung wirft bewusst ValueError)
-
-        # Mit Zeitzone des Zeitpunkts vergleichen, sonst TypeError bei naiv/aware-Mischung
-        if self.zeitpunkt > datetime.now(self.zeitpunkt.tzinfo):
-            raise ValueError("Zeitpunkt darf nicht in der Zukunft liegen")
+        self._pruefe_zeitpunkt()
 
         if self.vitaltyp is not None and (not isinstance(self.vitaltyp, str) or not self.vitaltyp.strip()):
             raise ValueError("Ungültiger Vitaltyp")

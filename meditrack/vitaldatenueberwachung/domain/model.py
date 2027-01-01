@@ -47,9 +47,11 @@ class Grenzwertregel:
         self._pruefe_plausibilitaetsgrenzen()
 
     def _pruefe_plausibilitaetsgrenzen(self) -> None:
-        for grenze in (self.plausibel_min, self.plausibel_max):
-            if grenze is not None and not _ist_endliche_zahl(grenze):
-                raise ValueError("Plausibilitätsgrenzen müssen endlich sein")
+        grenzen = (self.plausibel_min, self.plausibel_max)
+
+        if not all(grenze is None or _ist_endliche_zahl(grenze)
+                   for grenze in grenzen):
+            raise ValueError("Plausibilitätsgrenzen müssen endlich sein")
         if self.plausibel_min is not None and self.plausibel_min > self.minimum:
             raise ValueError("Plausibilitätsminimum darf nicht über dem Minimum liegen")
         if self.plausibel_max is not None and self.plausibel_max < self.maximum:

@@ -29,7 +29,7 @@ class BehandlungsService:
         massnahme: str,                # Durchgeführte Behandlung/Maßnahme
         zeitpunkt: datetime | None = None,  # Optionaler Zeitpunkt
         notiz: str = "",                # Optionale zusätzliche Notiz
-        warnmeldung_id: UUID | None = None, # eindeutige Warnmeldung-ID
+        warnmeldung_id: UUID | None = None,  # eindeutige Warnmeldung-ID
     ) -> Behandlung:
 
         # Erstellt ein neues Behandlungsobjekt
@@ -40,8 +40,8 @@ class BehandlungsService:
             massnahme=massnahme,       # Speichert die durchgeführte Maßnahme
             zeitpunkt=zeitpunkt or datetime.now(),  # Aktuelle Zeit als Standard
             notiz=notiz,               # Speichert die zusätzliche Notiz
-            warnmeldung_id = warnmeldung_id, # Ordnet die Warnmeldung einem Patienten zu
-        )
+            warnmeldung_id=warnmeldung_id,  # Ordnet die Warnmeldung einem Patienten zu
+                )
 
         # Speichert die Behandlung über das Repository
         self.repository.speichern(behandlung)

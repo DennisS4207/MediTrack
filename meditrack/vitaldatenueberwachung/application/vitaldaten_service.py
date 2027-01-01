@@ -23,13 +23,13 @@ class VitaldatenService:
         regel = regeln[0]
         messung = Vitalmessung(uuid4(), patient_id, zeitpunkt or datetime.now(),
                                Messwert(wert, einheit), vitaltyp)
-        #kritisch = self.pruefer.pruefe_vitalwert(messung, regel)
-        kritisch, grenze, schweregrad = self.pruefer.bewerte_vitalwert(messung, regeln[0])
-        # Erst nach erfolgreicher Validierung speichern und Events senden.
+        kritisch, grenze, schweregrad = self.pruefer.bewerte_vitalwert(
+            messung,
+            regel
+        )
         self.repository.speichern(messung)
         self.events.publizieren(VitaldatenErfasst(messung.messung_id, patient_id))
         if kritisch:
-            #grenze = regel.minimum if wert < regel.minimum else regel.maximum
             self.events.publizieren(KritischerVitalwertErkannt(
                 messung.messung_id, patient_id, vitaltyp.bezeichnung, wert,
                 grenze, schweregrad, messung.zeitpunkt))
